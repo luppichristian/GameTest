@@ -9,6 +9,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/platform-Win32-blue" alt="Platform: Win32" />
   <img src="https://img.shields.io/badge/language-C11-blue" alt="Language: C11" />
+  <a href="https://github.com/luppichristian/GameTest/releases"><img src="https://img.shields.io/github/v/release/luppichristian/GameTest" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT" />
   <img src="https://img.shields.io/badge/build-CMake_3.19+-orange" alt="Build: CMake 3.19+" />
 </p>
