@@ -33,6 +33,7 @@ void GMT_SyncSignal_(int id, GMT_CodeLocation loc) {
   GMT_Platform_MutexLock();
 
   switch (g_gmt.mode) {
+    case GMT_Mode_DISABLED: break;
     case GMT_Mode_RECORD:
       GMT_Record_WriteSignal((int32_t)id);
       break;

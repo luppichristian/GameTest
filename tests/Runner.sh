@@ -1,5 +1,6 @@
+#!/bin/sh
 set -eu
-export GMT_TEST_XVFB=1
+export GMT_TEST_XVFB=1 WAYLAND_DISPLAY=outside XDG_SESSION_TYPE=wayland
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 cd "$dir"

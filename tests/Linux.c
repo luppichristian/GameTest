@@ -1,4 +1,27 @@
-// SPDX-License-Identifier: MIT
+/*
+MIT License
+
+Copyright (c) 2026 Christian Luppi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+
 #include <GameTest.h>
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
@@ -22,6 +45,7 @@ int main(int argc, char** argv) {
   GMT_Setup setup = {0};
   char path[4096] = "test output/roundtrip.gmt";
   if (argc > 1) {
+    CHECK(!getenv("WAYLAND_DISPLAY"));
     GMT_ParseTestMode((const char**)argv, argc, &setup.mode);
     GMT_ParseTestFilePath((const char**)argv, argc, path, sizeof(path));
     CHECK(!strcmp(argv[argc - 1], "two words"));
@@ -31,7 +55,7 @@ int main(int argc, char** argv) {
   CHECK(d);
   Window root = DefaultRootWindow(d);
   int key = XKeysymToKeycode(d, XK_a);
-  int tap = XKeysymToKeycode(d, XK_b);
+  KeyCode tap = XKeysymToKeycode(d, XK_b);
   if (argc == 1 || setup.mode == GMT_Mode_RECORD) {
     setup.mode = GMT_Mode_RECORD;
     CHECK(GMT_Init(&setup));

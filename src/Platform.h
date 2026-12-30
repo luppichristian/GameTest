@@ -70,7 +70,7 @@ void GMT_Platform_InjectInput(const GMT_InputState* new_input, const GMT_InputSt
 // functions (GetAsyncKeyState, GetKeyState, GetKeyboardState, GetCursorPos) to
 // return the replayed state instead of real hardware state.  Also installs a
 // WH_GETMESSAGE hook to strip WM_INPUT (Raw Input) messages.
-// Called once from GMT_Platform_Init when mode == GMT_Mode_REPLAY.
+// Called by desktop replay after loading the recording. X11 uses XTEST directly.
 void GMT_Platform_InstallInputHooks(void);
 
 // Removes all IAT hooks and the WH_GETMESSAGE hook installed by
@@ -81,7 +81,7 @@ void GMT_Platform_RemoveInputHooks(void);
 // Called from GMT_Record_InjectInput after determining the current frame's input.
 void GMT_Platform_SetReplayedInput(const GMT_InputState* input);
 
-// Enables or disables the replayed-state override.  When enabled, all hooked
+// Enables or disables the application input filter. When enabled, hooked
 // Win32 input APIs return the replayed state; when disabled, they call through
 // to the original OS functions.
 void GMT_Platform_SetReplayHooksActive(bool active);

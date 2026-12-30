@@ -11,16 +11,16 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         shared: ["OFF", "ON"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libx11-dev libxi-dev libxtst-dev libevdev-dev libglfw3-dev libgl1-mesa-dev xvfb xauth
+          sudo apt-get install -y pkg-config libx11-dev libxi-dev libxtst-dev libevdev-dev libgl1-mesa-dev libxrandr-dev libxinerama-dev libxcursor-dev libxkbcommon-dev libwayland-dev weston xvfb xauth xdotool
       - name: Configure
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DGMT_BUILD_SHARED=${{ matrix.shared }} -DGMT_BUILD_TESTS=ON
       - name: Build

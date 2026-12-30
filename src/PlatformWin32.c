@@ -1281,6 +1281,8 @@ void GMT_Platform_InstallInputHooks(void) {
 }
 
 void GMT_Platform_RemoveInputHooks(void) {
+  g_gmt.replay_hooks_active = false;
+  if (g_gmt.input_callback) return;
   // Deactivate hooks first so any in-flight calls fall through.
   InterlockedExchange(&g_replay_hooks_active, 0);
 
@@ -1386,7 +1388,8 @@ void GMT_Platform_SetReplayedInput(const GMT_InputState* input) {
 }
 
 void GMT_Platform_SetReplayHooksActive(bool active) {
-  InterlockedExchange(&g_replay_hooks_active, active ? 1 : 0);
+  g_gmt.replay_hooks_active = active;
+  if (!g_gmt.input_callback) InterlockedExchange(&g_replay_hooks_active, active ? 1 : 0);
 }
 
 // ===== Crash / abort safety net for non-GMT assertions =====
@@ -1437,6 +1440,8 @@ bool GMT_Platform_Init(void) {
     g_perf_freq_inv = 1.0 / (double)freq.QuadPart;
     QueryPerformanceCounter(&g_perf_origin);
   }
+
+  if (g_gmt.input_callback) return true;
 
   // Build the VK → GMT_Key reverse map from the forward k_vk[] table.
   memset(g_vk_to_gmt_key, 0, sizeof(g_vk_to_gmt_key));

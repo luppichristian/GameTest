@@ -1,4 +1,27 @@
-// SPDX-License-Identifier: MIT
+/*
+MIT License
+
+Copyright (c) 2026 Christian Luppi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+
 #define _POSIX_C_SOURCE 200809L
 #include "ToolPlatform.h"
 #include "../src/LinuxPath.h"
@@ -11,6 +34,8 @@
 #include <unistd.h>
 
 extern char** environ;
+
+// ===== Paths and Test Discovery =====
 
 int gmt_platform_is_absolute_path(const char* path) {
   return path[0] == '/';
@@ -35,7 +60,7 @@ int gmt_platform_directory_exists(const char* path) {
 }
 
 int gmt_platform_ensure_parent_dirs(const char* path) {
-  return gmt_mkdirs(path, true);
+  return GMT__CreateDirectories(path, true);
 }
 
 int gmt_platform_discover_gmt_recursive(const char* dir, void* ctx, GmtAppendPathFn append) {
@@ -76,11 +101,20 @@ int gmt_platform_discover_gmt_recursive(const char* dir, void* ctx, GmtAppendPat
   return ok ? count : -1;
 }
 
+// ===== Process Management =====
+
 int gmt_platform_spawn_process(const char* const* args, int count, int isolated, GmtProcessHandle* out) {
-  char** argv = calloc((size_t)count + 3, sizeof(*argv));
+  char** argv = calloc((size_t)count + 10, sizeof(*argv));
   if (!argv) return 0;
   int i = 0;
   if (isolated) {
+    // Keep Wayland-aware clients on the private X server as well.
+    argv[i++] = "env";
+    argv[i++] = "-u";
+    argv[i++] = "WAYLAND_DISPLAY";
+    argv[i++] = "-u";
+    argv[i++] = "WAYLAND_SOCKET";
+    argv[i++] = "XDG_SESSION_TYPE=x11";
     argv[i++] = "xvfb-run";
     argv[i++] = "-a";
   }
