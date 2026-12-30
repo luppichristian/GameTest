@@ -44,7 +44,7 @@ static void GMT_DefaultFail(void) {
 
 // ===== Init / Quit =====
 
-static bool GMT__Init(const GMT_Setup* setup, GMT_InputCallback callback) {
+bool GMT_Init_(const GMT_Setup* setup) {
   if (!setup) {
     GMT_LogError("Cant call GMT_Init with a null setup pointer.");
     return false;
@@ -60,7 +60,6 @@ static bool GMT__Init(const GMT_Setup* setup, GMT_InputCallback callback) {
   // Shallow-copy the setup first so we know the mode before touching the platform.
   // The caller is responsible for keeping any strings and arrays alive.
   g_gmt.setup = *setup;
-  g_gmt.input_callback = callback;
   g_gmt.mode = setup->mode;
 
   {
@@ -88,7 +87,7 @@ static bool GMT__Init(const GMT_Setup* setup, GMT_InputCallback callback) {
     return true;
   }
 
-  // Set up the mutex, timer and any requested desktop input hooks.
+  // Install platform input hooks (e.g. mouse wheel accumulator).
   if (!GMT_Platform_Init()) {
     memset(&g_gmt, 0, sizeof(g_gmt));
     return false;
@@ -131,7 +130,8 @@ static bool GMT__Init(const GMT_Setup* setup, GMT_InputCallback callback) {
         GMT_LogInfo("  Input density:         %.2f records/s", m.input_density);
       }
 
-      if (!callback) GMT_Platform_InstallInputHooks();
+      // Install IAT hooks to intercept all Win32 input-polling functions.
+      GMT_Platform_InstallInputHooks();
       break;
   }
 
@@ -148,35 +148,6 @@ static bool GMT__Init(const GMT_Setup* setup, GMT_InputCallback callback) {
   }
 
   return true;
-}
-
-bool GMT_Init_(const GMT_Setup* setup) {
-  return GMT__Init(setup, NULL);
-}
-
-bool GMT_InitWithInput_(const GMT_Setup* setup, GMT_InputCallback callback) {
-  if (!callback) return false;
-  return GMT__Init(setup, callback);
-}
-
-bool GMT_SubmitInput_(const GMT_InputState* input) {
-  if (!g_gmt.initialized || g_gmt.mode == GMT_Mode_DISABLED) return true;
-  GMT_Platform_MutexLock();
-  bool live = !g_gmt.replay_hooks_active;
-  if (g_gmt.input_callback && input && g_gmt.mode == GMT_Mode_RECORD && g_gmt.record_file) {
-    GMT_Record_WriteSnapshot(input);
-  }
-  GMT_Platform_MutexUnlock();
-  return live;
-}
-
-bool GMT_GetReplayInput_(GMT_InputState* out) {
-  if (!out || !g_gmt.initialized || g_gmt.mode != GMT_Mode_REPLAY) return false;
-  GMT_Platform_MutexLock();
-  bool active = g_gmt.replay_hooks_active;
-  if (active) *out = g_gmt.polled_input;
-  GMT_Platform_MutexUnlock();
-  return active;
 }
 
 void GMT_Quit_(void) {
@@ -233,7 +204,7 @@ void GMT_Update_(void) {
 
   switch (g_gmt.mode) {
     case GMT_Mode_RECORD:
-      if (!g_gmt.input_callback) GMT_Record_WriteInput();
+      GMT_Record_WriteInput();
       break;
     case GMT_Mode_REPLAY:
       GMT_Record_InjectInput();
@@ -283,7 +254,6 @@ void GMT_Reset_(void) {
   g_gmt.waiting_signal_id = 0;
   GMT_InputState_Clear(&g_gmt.replay_prev_input);
   GMT_InputState_Clear(&g_gmt.replay_current_input);
-  GMT_InputState_Clear(&g_gmt.polled_input);
   GMT_KeyCounter_Reset(&g_gmt.pin_counter);
   GMT_KeyCounter_Reset(&g_gmt.track_counter);
 

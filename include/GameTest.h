@@ -31,7 +31,7 @@ SOFTWARE.
 
 // ===== Usage Notes =====
 //
-// Platform: Win32 and Linux (X11 or application input via GameTestInput.h).
+// Platform: Win32 and Linux (X11).
 //
 // Functions whose names end with _ (e.g. GMT_Update_) are internal entry points.
 // Always call the corresponding macro instead (e.g. GMT_Update()). The macros

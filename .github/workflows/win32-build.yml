@@ -20,15 +20,11 @@ jobs:
         run: |
           cmake -B build `
             -DCMAKE_BUILD_TYPE=Release `
-            -DGMT_BUILD_TESTS=ON `
             -DGMT_BUILD_EXAMPLE=ON `
             -DGMT_BUILD_TOOL=ON
 
       - name: Build
         run: cmake --build build --config Release
-
-      - name: Test application input
-        run: ctest --test-dir build -C Release --output-on-failure --timeout 30
 
       - name: Verify binaries
         run: |

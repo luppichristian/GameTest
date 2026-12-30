@@ -25,7 +25,6 @@ SOFTWARE.
 // Uncomment to strip all GameTest calls at compile time (zero overhead, production builds).
 // #define GMT_DISABLE
 #include <GameTest.h>
-#include <GameTestInput.h>
 
 #include <GLFW/glfw3.h>
 #include <stdio.h>
@@ -55,7 +54,7 @@ static struct {
   Vec2 body[MAX_SNAKE], food;
   int length, game_over, input_count;
   Direction dir, input_queue[2];
-  double next_tick, tick_rate;
+  double tick_timer, tick_rate;
 } G;
 
 // Use the original Windows example's 32-bit generator on every platform.
@@ -110,7 +109,6 @@ static void game_init(void) {
   G.length = 3;
   G.dir = DIR_RIGHT;
   G.tick_rate = 0.12;
-  G.next_tick = G.tick_rate;
   for (int i = 0; i < G.length; i++) {
     G.body[i].x = GRID_W / 2 - i;
     G.body[i].y = GRID_H / 2;
@@ -237,7 +235,10 @@ static void render(void) {
   }
 }
 
-static void handle_key(GLFWwindow* win, int key) {
+static void key_callback(GLFWwindow* win, int key, int scancode, int action, int mods) {
+  (void)scancode;
+  (void)mods;
+  if (action != GLFW_PRESS) return;
   if (G.game_over && key == GLFW_KEY_R) {
     game_init();
     return;
@@ -255,79 +256,22 @@ static void handle_key(GLFWwindow* win, int key) {
   }
 }
 
-// A slow frame can span both a movement tick and a turn. Apply any ticks
-// preceding the recorded turn before putting that turn in the queue.
-static double g_start_time;
-
-static void advance_to(double elapsed) {
-  while (!G.game_over && G.next_tick <= elapsed) {
-    game_step();
-    G.next_tick += G.tick_rate;
-  }
-}
-
-#ifndef GMT_DISABLE
-// Route only the controls used by Snake. Native Wayland and X11 both deliver
-// GLFW events to this window, so replay can ignore hardware without a grab.
-static GLFWwindow* g_window;
-static GMT_InputState g_live_input;
-static const int k_controls[GMT_KEY_COUNT] = {
-    [GMT_Key_UP] = GLFW_KEY_UP,
-    [GMT_Key_DOWN] = GLFW_KEY_DOWN,
-    [GMT_Key_LEFT] = GLFW_KEY_LEFT,
-    [GMT_Key_RIGHT] = GLFW_KEY_RIGHT,
-    [GMT_Key_W] = GLFW_KEY_W,
-    [GMT_Key_A] = GLFW_KEY_A,
-    [GMT_Key_S] = GLFW_KEY_S,
-    [GMT_Key_D] = GLFW_KEY_D,
-    [GMT_Key_R] = GLFW_KEY_R,
-    [GMT_Key_ESCAPE] = GLFW_KEY_ESCAPE,
-};
-
-static void replay_input(const GMT_InputState* input, const GMT_InputState* previous, double elapsed) {
-  advance_to(elapsed);
-  for (int k = 1; k < GMT_KEY_COUNT; ++k) {
-    if (k_controls[k] && input->keys[k] && !previous->keys[k]) {
-      handle_key(g_window, k_controls[k]);
-    }
-  }
-}
-#endif
-
-static void key_callback(GLFWwindow* win, int key, int scancode, int action, int mods) {
-  (void)scancode;
-  (void)mods;
-  if (action == GLFW_REPEAT) return;
-#ifndef GMT_DISABLE
-  int k;
-  for (k = 1; k < GMT_KEY_COUNT; ++k) {
-    if (!k_controls[k] || k_controls[k] != key) continue;
-    g_live_input.keys[k] = action == GLFW_PRESS ? 0x80 : 0;
-    if (!GMT_SubmitInput(&g_live_input)) return;
-    break;
-  }
-  if (k == GMT_KEY_COUNT) return;
-#endif
-  advance_to(glfwGetTime() - g_start_time);
-  if (action == GLFW_PRESS) handle_key(win, key);
-}
-
 int main(int argc, char** argv) {
 #ifdef GMT_DISABLE
   (void)argc;
   (void)argv;
 #else
   char test_name[4096] = {0};
+  GMT_Mode test_mode = GMT_Mode_DISABLED;
   {
     // Initialize GameTest.
     //
     // GMT_ParseTestMode  reads --test-mode=record|replay|disabled from argv.
     // GMT_ParseTestFilePath reads --test=<path> from argv.
-    // Pass these to GMT_InitWithInput so the framework knows what to do this run.
+    // Pass these to GMT_Init so the framework knows what to do this run.
     // In a normal (non-test) launch both args are absent and the mode defaults
     // to GMT_Mode_DISABLED, making every GameTest call a no-op.
 
-    GMT_Mode test_mode = GMT_Mode_DISABLED;
     GMT_ParseTestMode((const char**)argv, argc, &test_mode);
     GMT_ParseTestFilePath((const char**)argv, argc, test_name, sizeof(test_name));
 
@@ -339,7 +283,7 @@ int main(int argc, char** argv) {
         .fail_assertion_trigger_count = 1,
     };
 
-    if (!GMT_InitWithInput(&setup, replay_input)) {
+    if (!GMT_Init(&setup)) {
       fprintf(stderr, "Failed to initialize GameTest\n");
       return 1;
     }
@@ -351,7 +295,7 @@ int main(int argc, char** argv) {
     // replay runs.  GMT_Pin reads the current value during RECORD and writes it
     // to the test file; during REPLAY it overwrites the variable with the stored
     // value so next_random() produces the same sequence as the original recording.
-    // This call must come after GMT_InitWithInput because the framework must be running.
+    // This call must come after GMT_Init because the framework must be running.
     unsigned int seed = (unsigned int)time(NULL);
     GMT_PinUIntString("seed", &seed);
     g_random_state = seed;
@@ -363,10 +307,9 @@ int main(int argc, char** argv) {
   {
     // Init GLFW and create window.
 
-#if defined(__linux__) && defined(GLFW_PLATFORM_X11)
-    if (getenv("WAYLAND_DISPLAY") && !getenv("DISPLAY")) {
-      glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_WAYLAND);
-    }
+#if defined(__linux__) && defined(GLFW_PLATFORM_X11) && !defined(GMT_DISABLE)
+    // Select the X11 backend for record/replay, including XWayland sessions.
+    if (test_mode != GMT_Mode_DISABLED) glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
 #endif
     if (!glfwInit()) {
       GMT_Quit();
@@ -387,9 +330,6 @@ int main(int argc, char** argv) {
     {
       if (mode) glfwSetWindowPos(win, (mode->width - WIN_W) / 2, (mode->height - WIN_H) / 2);
     }
-#ifndef GMT_DISABLE
-    g_window = win;
-#endif
 
     glfwMakeContextCurrent(win);
     glfwSwapInterval(1);
@@ -408,17 +348,19 @@ int main(int argc, char** argv) {
 
   // Main loop
   {
-    g_start_time = glfwGetTime();
+    double prev = glfwGetTime();
     while (!glfwWindowShouldClose(win)) {
       // Advance the GameTest frame counter and drive recording/replay.
       // Must be called once per frame, before polling input or running game logic,
-      // so replayed controls take effect on this same frame.
-      double elapsed = glfwGetTime() - g_start_time;
+      // so that injected input is visible to glfwPollEvents on this same frame.
       GMT_Update();
 
       // Update and render the game
       glfwPollEvents();
-      advance_to(elapsed);
+      double now = glfwGetTime(), dt = now - prev;
+      prev = now;
+      for (G.tick_timer += dt; G.tick_timer >= G.tick_rate; G.tick_timer -= G.tick_rate)
+        game_step();
       if (G.game_over) glfwSetWindowShouldClose(win, GLFW_TRUE);
       render();
       glfwSwapBuffers(win);

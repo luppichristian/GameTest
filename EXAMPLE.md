@@ -11,7 +11,7 @@ cmake -B build -DGMT_BUILD_EXAMPLE=ON
 cmake --build build
 ```
 
-The default Linux example uses GLFW 3.4 for both X11 and Wayland. See the [Linux setup](README.md#linux) for dependencies.
+On Linux, Snake uses the X11 backend for recording and replay. GLFW is only an example dependency. See the [Linux setup](README.md#linux) for dependencies.
 
 ```sh
 ./build/GameTest-Game --test-mode=record --test=tests/snake.gmt
@@ -54,7 +54,7 @@ build\GameTest-Tool.exe replay build\GameTest-Game.exe example\tests\playing.gmt
 
 ### Initialization
 
-At startup the game parses `--test-mode` and `--test` from the command line and passes the results to `GMT_InitWithInput`. When launched directly (without those flags) the mode is `DISABLED` and the framework is entirely inert.
+At startup the game parses `--test-mode` and `--test` from the command line and passes the results to `GMT_Init`. When launched directly (without those flags) the mode is `DISABLED` and the framework is entirely inert.
 
 ```c
 char test_name[4096] = {0};
@@ -67,7 +67,7 @@ GMT_Setup setup = {
     .test_path = test_name,
     .fail_assertion_trigger_count = 1,  // fail on the first assertion failure
 };
-GMT_InitWithInput(&setup, replay_input);
+GMT_Init(&setup);
 ```
 
 ### Pinning the random seed
@@ -94,12 +94,12 @@ This anchors the replay clock to the moment the game finishes starting up. Any v
 
 ### Game loop
 
-`GMT_Update` is called once per frame at the very top of the loop, before `glfwPollEvents`. GLFW controls pass through `GMT_SubmitInput`. During replay, live controls are ignored. GameTest calls `replay_input` for each recorded transition. Snake advances its 120 ms movement ticks to the event timestamp before queuing each turn. This preserves turn order even if a frame spans a tick boundary.
+`GMT_Update` is called once per frame at the very top of the loop, before `glfwPollEvents`. GameTest injects the recorded input through the platform backend. Snake receives key events through its usual GLFW callback.
 
 ```c
 while (!glfwWindowShouldClose(win)) {
     GMT_Update();          // advance the framework first
-    glfwPollEvents();      // dispatch live events through the input filter
+    glfwPollEvents();      // dispatch ordinary window events
     // ... game logic and rendering ...
 }
 ```

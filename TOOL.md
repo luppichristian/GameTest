@@ -96,7 +96,7 @@ GameTest-Tool replay MyGame.exe --headless
 
 ### `--isolated`
 
-On Linux, wraps each child in `xvfb-run -a`. Install `xvfb` and `xauth`. Each child gets a separate X11 display even without `--headless`. Use this for parallel keyboard and mouse replay. The runner clears the inherited Wayland display and socket for isolated launches. Desktop evdev/uinput gamepads are still shared. Application input stays inside each game process. Linux bare names resolve to `tests/<name>.gmt` and discovery skips symlinks.
+On Linux, wraps each child in `xvfb-run -a`. Install `xvfb` and `xauth`. Each child gets a separate X11 display even without `--headless`. Use this for parallel keyboard and mouse replay. The runner clears the inherited Wayland display and socket for isolated launches. Desktop evdev/uinput gamepads are still shared. Linux bare names resolve to `tests/<name>.gmt` and discovery skips symlinks.
 
 ```sh
 ./build/GameTest-Tool replay ./build/GameTest-Game --isolated --jobs 4

@@ -24,7 +24,8 @@ SOFTWARE.
 
 // Run on a dedicated Linux test host with /dev/uinput access and no other
 // gamepads. One process replays four controllers, another records via evdev.
-#include <GameTestInput.h>
+#include "Internal.h"
+#include "Record.h"
 #include <glob.h>
 #include <stdlib.h>
 #include <sys/wait.h>
@@ -37,14 +38,6 @@ SOFTWARE.
       exit(1);                                      \
     }                                               \
   } while (0)
-
-static GMT_InputState g_input;
-
-static void GMT__OnInput(const GMT_InputState* input, const GMT_InputState* previous, double elapsed) {
-  (void)previous;
-  (void)elapsed;
-  g_input = *input;
-}
 
 int main(void) {
   CHECK(getenv("GMT_TEST_UINPUT"));
@@ -61,8 +54,10 @@ int main(void) {
     pad->right_stick_x = 1234;
     pad->right_stick_y = -2468;
   }
-  CHECK(GMT_InitWithInput(&setup, GMT__OnInput));
-  CHECK(GMT_SubmitInput(&source));
+  CHECK(GMT_Init(&setup));
+  GMT_Platform_MutexLock();
+  GMT_Record_WriteSnapshot(&source);
+  GMT_Platform_MutexUnlock();
   GMT_Quit();
 
   // Fork before opening either X11 connection. Keep the virtual devices alive
@@ -104,13 +99,13 @@ int main(void) {
   GMT_Quit();
 
   setup.test_path = "test output/evdev.gmt";
-  CHECK(GMT_InitWithInput(&setup, GMT__OnInput));
-  usleep(100000);
-  GMT_Update();
+  CHECK(GMT_Init(&setup));
+  CHECK(g_gmt.replay_input_count > 0);
+  GMT_InputState captured = g_gmt.replay_inputs[g_gmt.replay_input_count - 1].input;
   GMT_Quit();
   unsigned seen = 0;
   for (int i = 0; i < GMT_MAX_GAMEPADS; ++i) {
-    GMT_GamepadState* pad = &g_input.gamepads[i];
+    GMT_GamepadState* pad = &captured.gamepads[i];
     CHECK(pad->connected);
     int index = pad->left_trigger - 135;
     CHECK(index >= 0 && index < GMT_MAX_GAMEPADS);

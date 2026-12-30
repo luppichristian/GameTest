@@ -159,10 +159,6 @@ typedef struct GMT_State {
   // valid for the lifetime of the framework.
   GMT_Setup setup;
 
-  // Non-NULL for application-managed input, including native Wayland.
-  GMT_InputCallback input_callback;
-  GMT_InputState polled_input;
-
   // ----- Failed assertions -----
   GMT_Assertion failed_assertions[GMT_MAX_FAILED_ASSERTIONS];
   size_t failed_assertion_count;
@@ -234,7 +230,8 @@ typedef struct GMT_State {
   // so that polling-based games see the replayed state instead of real hardware.
   GMT_InputState replay_current_input;
 
-  // True while live application events and hardware polls should be suppressed.
+  // True while the IAT hooks should return replayed state instead of calling
+  // through to the original Win32 functions.
   bool replay_hooks_active;
 
   // Whether replay is blocked waiting for a game-side sync signal.

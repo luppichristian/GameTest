@@ -25,20 +25,9 @@ Calling `GMT_Update` after input polling causes a one-frame lag between what was
 
 ---
 
-## Application input
-
-Use this path on native Wayland or to keep replay local to the game on X11 and Windows. The game supplies normalized input. GameTest does not open a display or read hardware in this mode.
-
-1. Include `GameTestInput.h` and call `GMT_InitWithInput(&setup, callback)`. The callback receives the new snapshot, the previous snapshot and the event time in seconds since the last matched sync signal or recording start. Copy any data you need after the callback returns. Keep session lifecycle calls outside the callback.
-2. Start with a zeroed `GMT_InputState`. Update it for each keyboard, mouse or gamepad event. Use `0x80` for pressed keys, `0` for released keys and 120 units per wheel detent. Keep coordinates in a consistent space such as window pixels on Wayland.
-3. Call `GMT_SubmitInput(&state)` before passing each event to the game. Dispatch the live event only when it returns true. Clear wheel and repeat deltas after submission, keeping held keys, buttons, axes and cursor coordinates. Route all gameplay controls through this check for complete isolation.
-4. Call `GMT_Update()` once per frame. Replay invokes the callback in recorded order. For polling, use `GMT_GetReplayInput(&state)` first. If it returns false, read live hardware and submit the result. The replay poll sums wheel and repeat events for the current update and holds the last key, button and gamepad state.
-
-The [Snake example](example/Game.c) routes its keyboard controls this way. The [application input test](tests/ApplicationInput.c) also exercises mouse events, repeats and gamepads. Application and desktop input use the same file layout. Only controls submitted by the application are recorded.
-
 ## Input capture
 
-With desktop input (`GMT_Init`), each `GMT_Update` call snapshots the complete input state:
+After `GMT_Init`, each `GMT_Update` call snapshots the complete input state:
 
 - **Keyboard** — pressed state and auto-repeat count for every key in `GMT_Key`.
 - **Mouse** — absolute screen position in pixels, accumulated wheel delta since the last frame (positive = right/up), and a button bitmask.

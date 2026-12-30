@@ -469,44 +469,12 @@ static int GMT__CollectPendingInjections(GMT_InputState* out_new, GMT_InputState
   return count;
 }
 
-static int32_t GMT__AddDelta(int32_t a, int32_t b) {
-  int64_t sum = (int64_t)a + b;
-  if (sum > INT32_MAX) return INT32_MAX;
-  if (sum < INT32_MIN) return INT32_MIN;
-  return (int32_t)sum;
-}
-
 void GMT_Record_InjectInput(void) {
   GMT_InputState new_states[GMT__MAX_INJECT_BATCH];
   GMT_InputState prev_states[GMT__MAX_INJECT_BATCH];
   int count = GMT__CollectPendingInjections(new_states, prev_states);
-  size_t first = g_gmt.replay_input_cursor - (size_t)count;
-  double origin = g_gmt.replay_signal_cursor ? g_gmt.replay_signals[g_gmt.replay_signal_cursor - 1].timestamp : 0.0;
-
-  // Polling observes the last held state and the sum of transient events due
-  // this frame, including when several transitions arrive in a single batch.
-  GMT_InputState* poll = &g_gmt.polled_input;
-  memset(poll->key_repeats, 0, sizeof(poll->key_repeats));
-  poll->mouse_wheel_x = poll->mouse_wheel_y = 0;
   for (int i = 0; i < count; i++) {
-    GMT_InputState* input = &new_states[i];
-    memcpy(poll->keys, input->keys, sizeof(poll->keys));
-    memcpy(poll->gamepads, input->gamepads, sizeof(poll->gamepads));
-    poll->mouse_x = input->mouse_x;
-    poll->mouse_y = input->mouse_y;
-    poll->mouse_buttons = input->mouse_buttons;
-    poll->mouse_wheel_x = GMT__AddDelta(poll->mouse_wheel_x, input->mouse_wheel_x);
-    poll->mouse_wheel_y = GMT__AddDelta(poll->mouse_wheel_y, input->mouse_wheel_y);
-    for (int k = 1; k < GMT_KEY_COUNT; ++k) {
-      int n = poll->key_repeats[k] + input->key_repeats[k];
-      poll->key_repeats[k] = (uint8_t)(n > UINT8_MAX ? UINT8_MAX : n);
-    }
-    if (g_gmt.input_callback) {
-      double elapsed = g_gmt.replay_inputs[first + i].timestamp - origin;
-      g_gmt.input_callback(input, &prev_states[i], elapsed > 0.0 ? elapsed : 0.0);
-    } else {
-      GMT_Platform_SetReplayedInput(input);
-      GMT_Platform_InjectInput(input, &prev_states[i]);
-    }
+    GMT_Platform_SetReplayedInput(&new_states[i]);
+    GMT_Platform_InjectInput(&new_states[i], &prev_states[i]);
   }
 }

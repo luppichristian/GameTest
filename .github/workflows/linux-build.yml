@@ -20,7 +20,14 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libx11-dev libxi-dev libxtst-dev libevdev-dev libgl1-mesa-dev libxrandr-dev libxinerama-dev libxcursor-dev libxkbcommon-dev libwayland-dev weston xvfb xauth xdotool
+          sudo apt-get install -y pkg-config libx11-dev libxi-dev libxtst-dev libevdev-dev
+      - name: Build library without example dependencies
+        run: |
+          cmake -B core -DGMT_BUILD_EXAMPLE=OFF -DGMT_BUILD_TOOL=OFF -DGMT_BUILD_SHARED=${{ matrix.shared }}
+          cmake --build core --parallel
+          if nm core/libGameTest.* | grep -qi glfw; then exit 1; fi
+      - name: Install example and test dependencies
+        run: sudo apt-get install -y libgl1-mesa-dev libglfw3-dev xvfb xauth xdotool
       - name: Configure
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DGMT_BUILD_SHARED=${{ matrix.shared }} -DGMT_BUILD_TESTS=ON
       - name: Build

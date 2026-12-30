@@ -263,9 +263,7 @@ static bool GMT__OpenDisplay(void) {
 }
 
 bool GMT_Platform_Init(void) {
-  // Native Wayland clients supply their own window events. Never open an
-  // unrelated Xwayland display or inject into another window in this mode.
-  if (!g_gmt.input_callback && !GMT__OpenDisplay()) return false;
+  if (!GMT__OpenDisplay()) return false;
   pthread_mutexattr_t attr;
   int result = pthread_mutexattr_init(&attr);
   if (!result) {
@@ -280,7 +278,6 @@ bool GMT_Platform_Init(void) {
     return false;
   }
   clock_gettime(CLOCK_MONOTONIC, &g_origin);
-  if (g_gmt.input_callback) return true;
   GMT__MapKeys();
   if (g_gmt.mode == GMT_Mode_RECORD) {
     unsigned char mask[XIMaskLen(XI_LASTEVENT)] = {0};

@@ -44,26 +44,32 @@ cmake --build build
 
 ### Linux
 
-Install the build and integration test dependencies on Ubuntu 24.04.
+The Linux library uses X11, XInput2, XTEST and evdev. The game keeps its own input callbacks and polling code. To build the library alone on Ubuntu 24.04, run
 
 ```sh
-sudo apt install build-essential cmake git pkg-config libx11-dev libxi-dev libxtst-dev libevdev-dev libgl1-mesa-dev libxrandr-dev libxinerama-dev libxcursor-dev libxkbcommon-dev libwayland-dev weston xvfb xauth xdotool
+sudo apt install build-essential cmake pkg-config libx11-dev libxi-dev libxtst-dev libevdev-dev
+cmake -B build-core -DGMT_BUILD_EXAMPLE=OFF -DGMT_BUILD_TOOL=OFF
+cmake --build build-core --parallel
+```
+
+Only the Snake example uses GLFW and OpenGL. To build the example and run the integration tests, add the following packages.
+
+```sh
+sudo apt install libglfw3-dev libgl1-mesa-dev xvfb xauth xdotool
 cmake -B build -DGMT_BUILD_TESTS=ON
 cmake --build build --parallel
 (cd build && ctest --output-on-failure)
 ```
 
-Record Snake on X11 or native Wayland. Replay the bundled Windows recording to verify the expected score of 5.
+Record Snake on an X11 display. Replay the bundled Windows recording on a private Xvfb display to verify the expected score of 5.
 
 ```sh
 ./build/GameTest-Tool record ./build/GameTest-Game snake
-./build/GameTest-Tool replay ./build/GameTest-Game example/tests/playing.gmt
+./build/GameTest-Tool replay ./build/GameTest-Game example/tests/playing.gmt --isolated
 ./build/GameTest-Tool replay ./build/GameTest-Game snake --isolated
 ```
 
-**Application input** works on native Wayland, X11 and Windows. Snake uses this path. Include [GameTestInput.h](include/GameTestInput.h), initialize with `GMT_InitWithInput` and route game events or polling through GameTest. Replay filters out live controls inside the game. This path requires no desktop grabs or virtual controller permissions. See [the integration guide](HOW_IT_WORKS.md#application-input).
-
-**Desktop input** via `GMT_Init` on Linux uses XInput2 and XTEST. Capture is display-wide and may include other windows. Replay sends events to the focused window and moves the pointer. External input can interfere on a shared display. Use trusted recordings and `--isolated` for private Xvfb displays. Native Wayland clients should use application input.
+**Input is display-wide.** Recording can capture input from other windows. Replay sends events to the focused window and moves the pointer. External input can interfere on a shared display. Use trusted recordings and `--isolated` for private displays. On Wayland desktops, run the game as an X11 client through XWayland with XInput2 and XTEST available. Native Wayland windows are unsupported.
 
 Desktop gamepad capture reads accessible evdev gamepads with Xbox-style axes. Replay creates virtual devices and requires write access to `/dev/uinput` for recordings with connected controllers. Games must support hot-plugging. Physical controllers remain visible and virtual controllers are shared across displays. Run desktop controller tests one at a time on a dedicated host.
 
@@ -74,9 +80,8 @@ The optional four-controller test requires an otherwise empty input setup, acces
 | Option | Default | Description |
 |---|---|---|
 | `GMT_BUILD_SHARED` | `OFF` | Build GameTest as a shared library instead of static. |
-| `GMT_BUILD_EXAMPLE` | `ON` | Build the bundled example game (uses GLFW 3.4, fetched if needed). |
-| `GMT_EXAMPLE_WAYLAND` | `ON` | Linux example with GLFW 3.4 and native Wayland. Set to `OFF` for X11-only builds with GLFW 3.3+. |
-| `GMT_BUILD_TESTS` | `OFF` | Build integration tests. Linux display tests use Xvfb, xauth, xdotool and Weston. |
+| `GMT_BUILD_EXAMPLE` | `ON` | Build the bundled example game (uses system GLFW 3.3+ on Linux or fetches GLFW 3.4). |
+| `GMT_BUILD_TESTS` | `OFF` | Build integration tests. Linux display tests use Xvfb, xauth and xdotool. |
 | `GMT_BUILD_TOOL` | `ON` | Build `GameTest-Tool`, the CLI runner. |
 
 ---
