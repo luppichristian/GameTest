@@ -8,6 +8,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 # Options
 # ---------------------------------------------------------------------------
 
+option(GMT_BUILD_TESTS    "Build Linux integration tests" OFF)
 option(GMT_BUILD_SHARED   "Build as a shared library" OFF)
 option(GMT_BUILD_EXAMPLE  "Build example"             ON)
 option(GMT_BUILD_TOOL    "Build auxiliary tool"       ON)
@@ -30,6 +31,15 @@ set(GMT_SOURCES
 
 if(WIN32)
     list(APPEND GMT_SOURCES src/PlatformWin32.c)
+    set(GMT_TOOL_PLATFORM tool/ToolPlatformWin32.c)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(Threads REQUIRED)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(GMT_LINUX REQUIRED IMPORTED_TARGET x11 xi xtst libevdev)
+    list(APPEND GMT_SOURCES src/PlatformLinux.c src/GamepadLinux.c)
+    set(GMT_TOOL_PLATFORM tool/ToolPlatformLinux.c)
+else()
+    message(FATAL_ERROR "GameTest supports Windows and Linux")
 endif()
 
 if(GMT_BUILD_SHARED)
@@ -46,6 +56,8 @@ target_include_directories(GameTest PUBLIC include/)
 
 if(WIN32)
     target_link_libraries(GameTest PRIVATE comdlg32 psapi winmm)
+else()
+    target_link_libraries(GameTest PRIVATE Threads::Threads PkgConfig::GMT_LINUX m)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -53,28 +65,47 @@ endif()
 # ---------------------------------------------------------------------------
 
 if(GMT_BUILD_EXAMPLE)
-    include(FetchContent)
-    set(GLFW_BUILD_DOCS     OFF CACHE BOOL "" FORCE)
-    set(GLFW_BUILD_TESTS    OFF CACHE BOOL "" FORCE)
-    set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-    FetchContent_Declare(
-        glfw
-        GIT_REPOSITORY https://github.com/glfw/glfw.git
-        GIT_TAG        3.4
-    )
-    FetchContent_MakeAvailable(glfw)
+    find_package(OpenGL REQUIRED)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        find_package(glfw3 3.3 QUIET)
+        set(GLFW_BUILD_WAYLAND OFF)
+    endif()
+    if(NOT TARGET glfw)
+        include(FetchContent)
+        set(GLFW_BUILD_DOCS     OFF CACHE BOOL "" FORCE)
+        set(GLFW_BUILD_TESTS    OFF CACHE BOOL "" FORCE)
+        set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+        FetchContent_Declare(
+            glfw
+            GIT_REPOSITORY https://github.com/glfw/glfw.git
+            GIT_TAG        3.4
+        )
+        FetchContent_MakeAvailable(glfw)
+    endif()
 
     add_executable(GameTest-Game "example/Game.c")
-    target_link_libraries(GameTest-Game PRIVATE GameTest glfw opengl32)
+    target_link_libraries(GameTest-Game PRIVATE GameTest glfw OpenGL::GL)
 endif()
 
 # ---------------------------------------------------------------------------
 # Tools
 # ---------------------------------------------------------------------------
 
-if(GMT_BUILD_TOOL AND WIN32)
+if(GMT_BUILD_TOOL)
     add_executable(GameTest-Tool
         tool/Tool.c
-        tool/ToolPlatformWin32.c
+        ${GMT_TOOL_PLATFORM}
     )
+endif()
+
+if(GMT_BUILD_TESTS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    enable_testing()
+    add_executable(GameTest-LinuxTest tests/Linux.c)
+    target_link_libraries(GameTest-LinuxTest PRIVATE GameTest PkgConfig::GMT_LINUX)
+    add_test(NAME linux-input COMMAND xvfb-run -a $<TARGET_FILE:GameTest-LinuxTest>)
+    set_tests_properties(linux-input PROPERTIES ENVIRONMENT "GMT_TEST_XVFB=1")
+    if(GMT_BUILD_TOOL)
+        add_test(NAME linux-runner COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/Runner.sh
+            $<TARGET_FILE:GameTest-Tool> $<TARGET_FILE:GameTest-LinuxTest>)
+    endif()
 endif()

@@ -40,7 +40,7 @@ void GMT_Platform_SetWorkDir(const char* path);
 bool GMT_Platform_CreateDirRecursive(const char* path);
 
 // Installs any platform-specific hooks or initializations required.
-void GMT_Platform_Init(void);
+bool GMT_Platform_Init(void);
 
 // Removes the hooks installed by GMT_Platform_Init.
 void GMT_Platform_Quit(void);

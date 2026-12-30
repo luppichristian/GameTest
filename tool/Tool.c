@@ -41,7 +41,7 @@ SOFTWARE.
  * Options:
  *   --jobs N     Max concurrent replays (0 = all at once; replay only).
  *   --headless   Append --headless to every test process.
- *   --isolated   Launch each child in its own Win32 window station (headless only).
+ *   --isolated   Use a private Win32 window station or Linux Xvfb display.
  *   -- arg ...   Pass remaining arguments verbatim to every test process.
  *
  * Notes:
@@ -70,8 +70,8 @@ static void print_usage(void) {
           "\n"
           "Notes:\n"
           "  - record requires exactly one test.\n"
-          "  - replay with no tests auto-discovers tests\\*.gmt recursively.\n"
-          "  - A bare test name maps to tests\\<name>.gmt.\n"
+          "  - replay with no tests auto-discovers tests/*.gmt recursively.\n"
+          "  - A bare test name maps to tests/<name>.gmt.\n"
           "  - --jobs 1 runs tests sequentially.\n");
 }
 
@@ -100,10 +100,14 @@ static int is_mode_name(const char* s) {
 }
 
 static void normalize_slashes(char* s) {
+#ifdef _WIN32
   while (*s) {
     if (*s == '/') *s = '\\';
     ++s;
   }
+#else
+  (void)s;
+#endif
 }
 
 static char* xstrdup(const char* s) {
@@ -121,7 +125,7 @@ static char* join_path(const char* a, const char* b) {
   char* out = (char*)malloc(la + (size_t)need_sep + lb + 1);
   if (!out) return NULL;
   memcpy(out, a, la);
-  if (need_sep) out[la++] = '\\';
+  if (need_sep) out[la++] = '/';
   memcpy(out + la, b, lb);
   out[la + lb] = '\0';
   normalize_slashes(out);
@@ -314,7 +318,7 @@ static int run_multi(const char* mode, const char* exe_path, StringList* tests, 
       child_args = build_child_args(exe_path, fixed, 2, headless, extra_args, extra_argc, &child_argc);
 
       for (slot = 0; slot < running_cap; ++slot) {
-        if (running[slot].process.process_handle == NULL) break;
+        if (running[slot].name == NULL) break;
       }
 
       if (child_args && slot < running_cap &&
@@ -341,8 +345,11 @@ static int run_multi(const char* mode, const char* exe_path, StringList* tests, 
       for (slot = 0; slot < running_cap; ++slot) {
         int has_exited = 0;
         int exit_code = 1;
-        if (running[slot].process.process_handle == NULL) continue;
-        if (!gmt_platform_poll_process(&running[slot].process, &has_exited, &exit_code)) continue;
+        if (running[slot].name == NULL) continue;
+        if (!gmt_platform_poll_process(&running[slot].process, &has_exited, &exit_code)) {
+          has_exited = 1;
+          exit_code = 1;
+        }
         if (!has_exited) continue;
 
         if (exit_code == 0) {
@@ -500,12 +507,18 @@ int main(int argc, char** argv) {
         return 1;
       }
       if (!gmt_platform_directory_exists(tests_dir)) {
-        fprintf(stderr, "No tests provided and tests\\ not found: %s\n", tests_dir);
+        fprintf(stderr, "No tests provided and tests/ not found: %s\n", tests_dir);
         free(tests_dir);
         free(exe_path);
         return 1;
       }
-      gmt_platform_discover_gmt_recursive(tests_dir, &tests, append_path_to_list);
+      if (gmt_platform_discover_gmt_recursive(tests_dir, &tests, append_path_to_list) < 0) {
+        fprintf(stderr, "Failed to discover tests under %s\n", tests_dir);
+        free(tests_dir);
+        free(exe_path);
+        list_free(&tests);
+        return 1;
+      }
       free(tests_dir);
       if (tests.count == 0) {
         fprintf(stderr, "No .gmt test files found.\n");

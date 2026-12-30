@@ -27,6 +27,7 @@ SOFTWARE.
 #include <GameTest.h>
 
 #include <GLFW/glfw3.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -267,6 +268,7 @@ int main(int argc, char** argv) {
 
     if (!GMT_Init(&setup)) {
       fprintf(stderr, "Failed to initialize GameTest\n");
+      return 1;
     }
   }
 
@@ -287,6 +289,9 @@ int main(int argc, char** argv) {
   {
     // Init GLFW and create window.
 
+#if defined(__linux__) && defined(GLFW_PLATFORM_X11)
+    glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+#endif
     if (!glfwInit()) return 1;
     glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
     win = glfwCreateWindow(WIN_W, WIN_H, "Snake", NULL, NULL);

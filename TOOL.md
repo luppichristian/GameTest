@@ -2,7 +2,7 @@
 
 `GameTest-Tool` is a command-line runner that launches your game executable with the correct arguments to record or replay tests. It handles process spawning, parallel execution, auto-discovery of test files, and result reporting.
 
-**Platform:** Win32 only. Built when `GMT_BUILD_TOOL` is ON (the default).
+**Platform:** Win32 and Linux. Built when `GMT_BUILD_TOOL` is ON (the default).
 
 ---
 
@@ -96,7 +96,13 @@ GameTest-Tool replay MyGame.exe --headless
 
 ### `--isolated`
 
-Launches each child process in its own Win32 window station and desktop. Processes in isolated window stations cannot interact with each other's input queues, which prevents one test's synthetic input from interfering with another running concurrently. Only meaningful with `--headless`.
+On Linux, wraps each child in `xvfb-run -a`. Install `xvfb` and `xauth`. Each child gets a separate X11 display even without `--headless`. Use this for parallel keyboard and mouse replay. Gamepads are still shared. Linux bare names resolve to `tests/<name>.gmt` and discovery skips symlinks.
+
+```sh
+./build/GameTest-Tool replay ./build/GameTest-Game --isolated --jobs 4
+```
+
+On Windows, launches each child process in its own Win32 window station and desktop. Processes in isolated window stations cannot interact with each other's input queues, which prevents one test's synthetic input from interfering with another running concurrently. Only meaningful with `--headless`.
 
 ```
 GameTest-Tool replay MyGame.exe --headless --isolated --jobs 8

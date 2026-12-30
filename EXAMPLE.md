@@ -11,11 +11,16 @@ cmake -B build -DGMT_BUILD_EXAMPLE=ON
 cmake --build build
 ```
 
-GLFW 3.4 is fetched automatically via CMake's `FetchContent`.
+On Linux, CMake first looks for GLFW 3.3 or later. Otherwise it fetches GLFW 3.4. See the [Linux setup](README.md#linux-x11) for dependencies.
+
+```sh
+./build/GameTest-Game --test-mode=record --test=tests/snake.gmt
+xvfb-run -a ./build/GameTest-Game --test-mode=replay --test=tests/snake.gmt
+```
 
 ---
 
-## Running
+## Running on Windows
 
 **Without the framework** — launch the executable directly. Both test arguments are absent so the mode defaults to `DISABLED` and every GameTest call is a no-op.
 

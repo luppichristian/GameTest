@@ -35,11 +35,11 @@ On each `GMT_Update` call the platform layer snapshots the complete input state:
 
 Records are written with a wall-clock timestamp (seconds since the start of the recording). **Delta compression** is applied: if the full input state is identical to the previous frame, no record is written. Only transitions — key press, release, mouse move, button change — appear in the file, so held keys do not inflate it.
 
-Short key taps that begin and end between two `GMT_Update` calls are caught by the platform layer's raw-input hook, which writes an intermediate record for each transition. No events are lost at low frame rates.
+Short key taps that begin and end between two `GMT_Update` calls are caught by the platform layer's raw-input hook, which writes an intermediate record for each transition. On Linux, queued XInput2 transitions are timestamped when the next update drains them. Held-key repeat during replay follows the X server settings.
 
 ### Replay injection
 
-During replay, `GMT_Update` reads the pending records from the file and uses the platform layer to synthesize the corresponding input events (`SendInput` on Win32). At most 64 state transitions are injected per `GMT_Update` call. If more are due simultaneously the excess are deferred to the next frame and a warning is logged.
+During replay, `GMT_Update` reads the pending records from the file and uses the platform layer to synthesize the corresponding input events (`SendInput` on Win32, XTEST and uinput on Linux). At most 64 state transitions are injected per `GMT_Update` call. If more are due simultaneously the excess are deferred to the next frame and a warning is logged.
 
 ---
 

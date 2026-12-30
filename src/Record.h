@@ -25,6 +25,10 @@ SOFTWARE.
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "InputState.h"
+
+// Caller holds the framework mutex and has an open recording.
+void GMT_Record_WriteSnapshot(const GMT_InputState* input);
 
 // Opens the test file for streaming write and writes the file header.
 // Called during GMT_Init when mode == GMT_Mode_RECORD.

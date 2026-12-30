@@ -86,12 +86,19 @@ void GMT_Record_CloseWrite(void) {
 static void GMT__WriteInputRecord(void) {
   if (!g_gmt.record_file) return;
 
+  GMT_InputState input;
+  GMT_Platform_CaptureInput(&input);
+  GMT_Record_WriteSnapshot(&input);
+}
+
+void GMT_Record_WriteSnapshot(const GMT_InputState* input) {
   GMT_RawInputRecord rec;
   rec.timestamp = GMT_Platform_GetTime() - g_gmt.record_start_time;
-  GMT_Platform_CaptureInput(&rec.input);
+  rec.input = *input;
 
-  // Skip writing if the input state is identical to the previous frame.
-  if (GMT_InputState_Compare(&rec.input, &g_gmt.record_prev_input)) return;
+  // Equal nonzero wheel deltas on consecutive frames are separate scrolls.
+  if (!input->mouse_wheel_x && !input->mouse_wheel_y &&
+      GMT_InputState_Compare(input, &g_gmt.record_prev_input)) return;
   g_gmt.record_prev_input = rec.input;
 
   uint8_t tag = GMT_RECORD_TAG_INPUT;

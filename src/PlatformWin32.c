@@ -1425,7 +1425,7 @@ double GMT_Platform_GetTime(void) {
   return (double)(now.QuadPart - g_perf_origin.QuadPart) * g_perf_freq_inv;
 }
 
-void GMT_Platform_Init(void) {
+bool GMT_Platform_Init(void) {
   InitializeCriticalSection(&g_mutex);
 
   // Initialize high-resolution timer.  Store the current counter as origin so
@@ -1475,6 +1475,7 @@ void GMT_Platform_Init(void) {
     g_prev_exception_filter = SetUnhandledExceptionFilter(GMT__UnhandledExceptionFilter);
     g_exception_filter_installed = true;
   }
+  return true;
 }
 
 void GMT_Platform_Quit(void) {

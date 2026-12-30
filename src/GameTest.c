@@ -25,6 +25,7 @@ SOFTWARE.
 #include "Internal.h"
 #include "Record.h"
 #include <inttypes.h>
+#include <stdlib.h>
 #include <string.h>
 
 // ===== Global state =====
@@ -87,7 +88,10 @@ bool GMT_Init_(const GMT_Setup* setup) {
   }
 
   // Install platform input hooks (e.g. mouse wheel accumulator).
-  GMT_Platform_Init();
+  if (!GMT_Platform_Init()) {
+    memset(&g_gmt, 0, sizeof(g_gmt));
+    return false;
+  }
 
   // Optional working directory.
   if (setup->work_dir && setup->work_dir[0] != '\0') {
@@ -99,6 +103,7 @@ bool GMT_Init_(const GMT_Setup* setup) {
     case GMT_Mode_RECORD:
       if (!GMT_Record_OpenForWrite()) {
         GMT_LogError("Failed to open test file for recording");
+        GMT_Platform_Quit();
         memset(&g_gmt, 0, sizeof(g_gmt));
         return false;
       }
@@ -108,6 +113,8 @@ bool GMT_Init_(const GMT_Setup* setup) {
     case GMT_Mode_REPLAY:
       if (!GMT_Record_LoadReplay()) {
         GMT_LogError("Failed to load test file for replay");
+        GMT_Record_FreeReplay();
+        GMT_Platform_Quit();
         memset(&g_gmt, 0, sizeof(g_gmt));
         return false;
       }
@@ -124,7 +131,6 @@ bool GMT_Init_(const GMT_Setup* setup) {
 
       // Install IAT hooks to intercept all Win32 input-polling functions.
       GMT_Platform_InstallInputHooks();
-      GMT_LogInfo("Input hooks installed");
       break;
   }
 

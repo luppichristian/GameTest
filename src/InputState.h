@@ -30,7 +30,7 @@ SOFTWARE.
 // ===== Normalized Key Identifiers =====
 //
 // GMT_Key is a platform-independent key identifier used in the test file format.
-// The Win32 layer (and any future platform layer) maps between GMT_Key values and
+// Each platform layer maps between GMT_Key values and
 // the OS-specific key representation at capture and injection time, so recorded
 // files never contain platform-specific codes and remain portable across platforms.
 

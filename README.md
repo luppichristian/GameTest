@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-Win32-blue" alt="Platform: Win32" />
+  <img src="https://img.shields.io/badge/platform-Win32%20%7C%20Linux-blue" alt="Platform: Win32 and Linux" />
   <img src="https://img.shields.io/badge/language-C11-blue" alt="Language: C11" />
   <a href="https://github.com/luppichristian/GameTest/releases"><img src="https://img.shields.io/github/v/release/luppichristian/GameTest" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT" />
@@ -42,12 +42,35 @@ cmake -B build
 cmake --build build
 ```
 
+### Linux (X11)
+
+On Debian or Ubuntu, install the build dependencies and the optional virtual display tools.
+
+```sh
+sudo apt install build-essential cmake pkg-config libx11-dev libxi-dev libxtst-dev libevdev-dev libglfw3-dev libgl1-mesa-dev xvfb xauth
+cmake -B build -DGMT_BUILD_TESTS=ON
+cmake --build build --parallel
+(cd build && ctest --output-on-failure)
+```
+
+Record Snake on an X11 desktop, then replay on a private Xvfb display.
+
+```sh
+./build/GameTest-Tool record ./build/GameTest-Game snake
+./build/GameTest-Tool replay ./build/GameTest-Game snake --isolated
+```
+
+**Input is display-wide.** Recording can capture keystrokes outside the game. Replay moves the pointer and sends events to the focused window. Use a dedicated display, keep the game focused and use trusted recordings. XInput2 and XTEST are required. Native Wayland and direct evdev keyboard/mouse polling are unsupported. Disabled mode needs no display. For reproducible results, match the keyboard layout, display geometry, key repeat settings and game build between runs.
+
+Gamepad capture uses readable Linux evdev gamepads with Xbox-style axes. Replay creates virtual devices and requires write access to `/dev/uinput` only for recordings with connected controllers. Games must support hot-plugging. Physical controllers remain visible and virtual controllers are shared across displays. Run controller tests one at a time on a dedicated host.
+
 ### CMake options
 
 | Option | Default | Description |
 |---|---|---|
 | `GMT_BUILD_SHARED` | `OFF` | Build GameTest as a shared library instead of static. |
-| `GMT_BUILD_EXAMPLE` | `ON` | Build the bundled example game (requires internet access; fetches GLFW 3.4). |
+| `GMT_BUILD_EXAMPLE` | `ON` | Build the bundled example game (uses system GLFW 3.3+ on Linux when available, otherwise fetches GLFW 3.4). |
+| `GMT_BUILD_TESTS` | `OFF` | Build Linux integration tests. Running them requires Xvfb and xauth. |
 | `GMT_BUILD_TOOL` | `ON` | Build `GameTest-Tool`, the CLI runner. |
 
 ---
